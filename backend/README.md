@@ -54,6 +54,22 @@ pip install -r requirements.txt
 
 不配置时，`VISION_PROVIDER` 默认为 `mock`，无需联网密钥即可开发调试。
 
+推荐最小配置（DashScope）：
+
+```env
+VISION_PROVIDER=dashscope
+DASHSCOPE_API_KEY=你的密钥
+MEME_STYLE=MILD
+```
+
+可选 OpenAI 配置：
+
+```env
+OPENAI_API_KEY=
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_VISION_MODEL=gpt-4o-mini
+```
+
 ### 3. 启动服务
 
 ```bash
@@ -61,6 +77,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 浏览器打开：<http://127.0.0.1:8000/docs> 查看 Swagger。
+
+说明：`--host 0.0.0.0` 表示服务监听所有网卡地址，浏览器请访问 `127.0.0.1` 或 `localhost`，不要直接访问 `0.0.0.0`。
 
 ### 4. 调用示例
 
@@ -91,14 +109,23 @@ curl -X POST "http://127.0.0.1:8000/api/v1/identify" ^
 |-------------------|------|
 | `mock` | 不调用外部 API，随机生成属性（默认） |
 | `openai` | 使用 `OPENAI_*` 调用 OpenAI 兼容 Chat Completions（如 `gpt-4o-mini`） |
-| `dashscope` | 使用 `DASHSCOPE_API_KEY`，请求阿里云兼容模式接口（通义千问 VL） |
+| `dashscope` | 使用 `DASHSCOPE_API_KEY`，请求阿里云兼容模式接口（当前实现固定模型 `qwen-vl-plus`） |
 
 可选风格参数：
 
 - `MEME_STYLE=MILD`：轻梗风格，偏稳健、可读。
 - `MEME_STYLE=MEME_EXTREME`：夸张抽象、贴近网络热梗，节目效果更强。
 
-模型返回若不是合法 JSON，会自动回退到 mock 结果，并把原始文本存入数据库字段 `raw_model_response`（若适用）。
+兜底行为（当前实现）：
+
+- `dashscope` 分支调用失败、返回非预期 JSON、或缺少 `DASHSCOPE_API_KEY` 时，会回退为固定默认属性：`普通表情包 / 50`。
+- `openai` 分支调用失败时，回退为随机 mock 结果。
+- 原始模型文本（或错误信息）会写入数据库字段 `raw_model_response`（若适用）。
+
+日志判定建议：
+
+- 看到 `DashScope parse success: using model result`：本次结果来自真实模型。
+- 看到 `DashScope fallback...`：本次结果来自兜底逻辑。
 
 ## 数据库
 

@@ -128,6 +128,35 @@ def _default_normal_result() -> IdentifyResponse:
     )
 
 
+def _build_meme_prompts(style: str) -> tuple[str, str]:
+    normalized = style.strip().upper() if style else "MILD"
+    if normalized == "MEME_EXTREME":
+        system_prompt = (
+            "你是顶级梗图鉴定师兼弹幕解说，擅长把画面抽象化、夸张化，"
+            "并把网络热梗转成战斗属性。保持好笑但不低俗。"
+        )
+        user_prompt = (
+            "请分析这张表情包，必须只返回 JSON，且字段完整："
+            "name, attack, defense, speed, hp, skill, rarity, emotion。"
+            "name 必须是夸张梗化称号（例如“破防狂战汪”风格）；"
+            "skill 必须是网络热梗风格技能名；"
+            "emotion 要有戏剧张力；"
+            "rarity 在 普通/稀有/史诗/传说 中选一个；"
+            "attack/defense/speed/hp 必须是 1-100 整数。"
+            "不要输出 markdown，不要解释。"
+        )
+        return system_prompt, user_prompt
+
+    system_prompt = "你是一个表情包鉴定师，擅长分析表情包并给出属性。"
+    user_prompt = (
+        "请分析这张表情包，并仅返回 JSON。"
+        "字段必须完整：name, attack, defense, speed, hp, skill, rarity, emotion。"
+        "风格要求：轻度梗化、简洁有趣、便于游戏展示。"
+        "其中 attack/defense/speed/hp 为 1-100 的整数。"
+    )
+    return system_prompt, user_prompt
+
+
 def analyze_meme_image(
     image_path: Path,
     api_key: str | None = None,
@@ -143,22 +172,21 @@ def analyze_meme_image(
         logger.warning("DashScope fallback: missing DASHSCOPE_API_KEY")
         return _default_normal_result(), "[api_error] missing DASHSCOPE_API_KEY"
 
+    meme_style = get_settings().meme_style
+    system_prompt, user_prompt = _build_meme_prompts(meme_style)
+
     data_url = _image_to_data_url(image_path)
     messages = [
         {
             "role": "system",
-            "content": "你是一个表情包鉴定师，擅长分析表情包并给出属性。",
+            "content": system_prompt,
         },
         {
             "role": "user",
             "content": [
                 {
                     "type": "text",
-                    "text": (
-                        "请分析这张表情包，并仅返回 JSON。"
-                        "字段必须完整：name, attack, defense, speed, hp, skill, rarity, emotion。"
-                        "其中 attack/defense/speed/hp 为 1-100 的整数。"
-                    ),
+                    "text": user_prompt,
                 },
                 {"type": "image_url", "image_url": {"url": data_url}},
             ],
@@ -179,7 +207,12 @@ def analyze_meme_image(
     try:
         with httpx.Client(timeout=120.0) as client:
             response = client.post(url, headers=headers, json=payload)
-            logger.info("DashScope request status=%s model=%s", response.status_code, "qwen-vl-plus")
+            logger.info(
+                "DashScope request status=%s model=%s style=%s",
+                response.status_code,
+                "qwen-vl-plus",
+                meme_style,
+            )
             response.raise_for_status()
             body = response.json()
         content = body["choices"][0]["message"]["content"]

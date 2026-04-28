@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     openai_vision_model: str = "gpt-4o-mini"
     dashscope_api_key: str | None = None
     dashscope_vision_model: str = "qwen-vl-max"
+    meme_style: str = "MILD"
 
 
 @lru_cache

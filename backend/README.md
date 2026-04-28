@@ -93,6 +93,11 @@ curl -X POST "http://127.0.0.1:8000/api/v1/identify" ^
 | `openai` | 使用 `OPENAI_*` 调用 OpenAI 兼容 Chat Completions（如 `gpt-4o-mini`） |
 | `dashscope` | 使用 `DASHSCOPE_API_KEY`，请求阿里云兼容模式接口（通义千问 VL） |
 
+可选风格参数：
+
+- `MEME_STYLE=MILD`：轻梗风格，偏稳健、可读。
+- `MEME_STYLE=MEME_EXTREME`：夸张抽象、贴近网络热梗，节目效果更强。
+
 模型返回若不是合法 JSON，会自动回退到 mock 结果，并把原始文本存入数据库字段 `raw_model_response`（若适用）。
 
 ## 数据库
